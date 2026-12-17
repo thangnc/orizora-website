@@ -1,0 +1,5 @@
+interface:
+  display_name: "Orizora Web Design"
+  short_description: "Design and review Orizora’s papercraft web experiences"
+  brand_color: "#923D2C"
+  default_prompt: "Use $orizora-web-design to build a responsive Orizora page with a distinctive folded-paper scene, accessible controls and a fast mobile fallback."
