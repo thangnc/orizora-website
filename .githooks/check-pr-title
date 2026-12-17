@@ -1,0 +1,25 @@
+#!/bin/sh
+# Check a typed PR title and optional branch for a matching type.
+dir=$(dirname "$0")
+TYPES=$(sed -n "s/^TYPES='\(.*\)'$/\1/p" "$dir/check-branch-name")
+[ -n "$TYPES" ] || { echo "check-pr-title: can't read TYPES from $dir/check-branch-name" >&2; exit 2; }
+t=${1:-}
+branch=${2:-}
+bad=0
+[ "$(printf '%s' "$t" | wc -l)" -eq 0 ] || exit 1
+say() { echo "$1" >&2; bad=1; }
+
+if ! printf '%s\n' "$t" | grep -qE "^($TYPES)(\([a-z0-9]+(-[a-z0-9]+)*\))?!?: [A-Z0-9]"; then
+  say "Title '$t' doesn't follow <type>[(<scope>)][!]: <Summary>."
+  say "Types: $(echo "$TYPES" | sed 's/|/, /g'). Scope: lowercase kebab (optional). Summary: imperative, starting with a capital."
+fi
+len=$(printf '%s' "$t" | wc -m | tr -d ' ')
+[ "$len" -le 72 ] || say "Title is $len characters; keep it to 72."
+case "$t" in *.) say "Drop the full stop at the end of the title." ;; esac
+
+type=$(printf '%s' "$t" | sed -nE "s/^($TYPES)[(!:].*/\1/p")
+if [ -n "$branch" ] && [ "$branch" != main ] && [ -n "$type" ]; then
+  btype=${branch%%/*}
+  [ "$btype" = "$type" ] || say "Title type '$type' doesn't match branch type '$btype' ($branch). Rename one of them."
+fi
+exit $bad

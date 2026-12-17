@@ -1,0 +1,15 @@
+#!/bin/sh
+# Shared by the worktree manager, Codex hooks, pre-push and CI.
+TYPES='feat|fix|refactor|perf|docs|test|chore|ci|build|revert'
+b=${1:-}
+[ "$b" = main ] && exit 0
+if [ "$(printf '%s' "$b" | wc -l)" -eq 0 ] && printf '%s\n' "$b" | grep -qE "^($TYPES)/[a-z0-9]+(-[a-z0-9]+)*$"; then
+  exit 0
+fi
+desc=$(printf '%s' "${b#*/}" | sed -E 's/^worktree-//')
+{
+  echo "Branch '$b' doesn't follow the naming convention <type>/<short-kebab-description>."
+  echo "Types: $(echo "$TYPES" | sed 's/|/, /g'). Example: feat/home-page, fix/nav-focus."
+  echo "Rename it before committing or pushing: git branch -m '$b' 'feat/$desc' (pick the right type)."
+} >&2
+exit 1

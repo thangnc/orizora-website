@@ -1,0 +1,50 @@
+name: signed-commits
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+  pull-requests: read   # listing a PR's commits
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every commit is verified
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          EVENT: ${{ github.event_name }}
+          PR: ${{ github.event.pull_request.number }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+          REF: ${{ github.ref_name }}
+          DEFAULT: ${{ github.event.repository.default_branch }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" = pull_request ]; then
+            shas=$(gh api "repos/$REPO/pulls/$PR/commits" --paginate --jq '.[].sha')
+          elif [ "$REF" != "$DEFAULT" ]; then
+            # A branch push: the branch's own commits, those not on the default
+            # branch. Not before...after: after a rebase and force-push, the old
+            # head isn't an ancestor, so that range takes in every default-branch
+            # commit the rebase brought in, which this branch can't re-sign.
+            shas=$(gh api "repos/$REPO/compare/$DEFAULT...$AFTER" --paginate --jq '.commits[].sha')
+          elif [ "$BEFORE" = 0000000000000000000000000000000000000000 ]; then
+            shas=$AFTER
+          else
+            shas=$(gh api "repos/$REPO/compare/$BEFORE...$AFTER" --paginate --jq '.commits[].sha')
+          fi
+          bad=0
+          for sha in $shas; do
+            read -r ok reason <<<"$(gh api "repos/$REPO/commits/$sha" --jq '"\(.commit.verification.verified) \(.commit.verification.reason)"')"
+            if [ "$ok" = true ]; then
+              echo "ok      $sha"
+            else
+              echo "::error::commit $sha is not verified ($reason)"
+              bad=1
+            fi
+          done
+          exit $bad
