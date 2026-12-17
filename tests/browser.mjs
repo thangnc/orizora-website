@@ -1,0 +1,211 @@
+import assert from 'node:assert/strict';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { chromium } from 'playwright';
+import { preview } from 'vite';
+
+const server = await preview({ preview: { host: '127.0.0.1', port: 0 } });
+const url = server.resolvedUrls.local[0];
+const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] });
+const failures = [];
+const phone = { width: 390, height: 844 };
+const desktop = { width: 1440, height: 900 };
+const prints = ['dawn', 'crossing', 'night'];
+const measurements = [];
+const output = 'artifacts/coming-soon';
+await mkdir(output, { recursive: true });
+
+async function open(options, simulate) {
+  const page = await browser.newPage(options);
+  page.setDefaultTimeout(12000);
+  page.on('pageerror', error => failures.push(error.message));
+  page.on('console', message => {
+    if (message.type() === 'error' && !simulate) failures.push(message.text());
+  });
+  page.on('requestfailed', request => {
+    if (!simulate && !request.failure().errorText.includes('ABORTED')) failures.push(request.url());
+  });
+  page.on('response', response => {
+    if (response.status() >= 400) failures.push(response.url());
+  });
+  if (simulate) await simulate(page);
+  await page.addInitScript(() => {
+    window.lab = { lcp: null, cls: 0, longTasks: [] };
+    for (const type of ['largest-contentful-paint', 'layout-shift', 'longtask']) {
+      new PerformanceObserver(list => {
+        for (const entry of list.getEntries()) {
+          if (type === 'largest-contentful-paint') window.lab.lcp = entry.startTime;
+          if (type === 'layout-shift' && !entry.hadRecentInput) window.lab.cls += entry.value;
+          if (type === 'longtask') window.lab.longTasks.push(Math.round(entry.duration));
+        }
+      }).observe({ type, buffered: true });
+    }
+  });
+  await page.goto(url);
+  await page.evaluate(() => document.fonts.ready);
+  assert.match(await page.title(), /ORIZORA.*KAGEMICHI.*Coming soon/);
+  assert.equal(await page.locator('#dawn .status').innerText().then(s => s.toLowerCase()), 'coming soon');
+  assert.ok(await page.getByRole('heading', { name: /Orizora.*Kagemichi/i }).isVisible());
+  assert.ok(await page.evaluate(() => [...document.links].every(link =>
+    link.hash && document.querySelector(link.hash) && link.origin === location.origin)));
+  return page;
+}
+
+async function settle(page) {
+  await page.evaluate(async () => {
+    for (let i = 0; i < 4; i++) await new Promise(requestAnimationFrame);
+  });
+}
+
+async function checkSize(page, label) {
+  const problems = await page.evaluate(() => {
+    const bad = [];
+    if (document.documentElement.scrollWidth > innerWidth) bad.push('horizontal scroll');
+    for (const element of document.querySelectorAll('h1, h2, p, a, button')) {
+      const box = element.getBoundingClientRect();
+      if (box.left < -1 || box.right > innerWidth + 1) bad.push(element.outerHTML.slice(0, 60));
+    }
+    const header = document.querySelector('header').getBoundingClientRect();
+    const copy = document.querySelector('.copy').getBoundingClientRect();
+    if (scrollY === 0 && header.bottom > copy.top) bad.push('overlapping header');
+    return bad;
+  });
+  assert.deepEqual(problems, [], label + ' ' + problems);
+}
+
+async function capture(page, name) {
+  await settle(page);
+  await page.screenshot({ path: output + '/' + name + '.png', scale: 'css' });
+}
+
+async function navigate(page, key, index) {
+  await page.keyboard.press(key);
+  await page.waitForFunction(id => Math.abs(document.getElementById(id).getBoundingClientRect().top) < 1, prints[index]);
+  await settle(page);
+  assert.equal(await page.locator('#number').innerText(), '0' + (index + 1));
+}
+
+async function mobile() {
+  const page = await open({ viewport: phone, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
+  await page.waitForSelector('canvas');
+  await page.waitForLoadState('networkidle');
+  await settle(page);
+  const result = await page.evaluate(() => {
+    const entries = [...performance.getEntriesByType('resource'), ...performance.getEntriesByType('navigation')];
+    function bytes(pattern) {
+      return entries.filter(r => pattern.test(r.name)).reduce((n, r) => n + r.transferSize, 0);
+    }
+    return { ...window.lab, total: bytes(/./), hero: bytes(/dawn-tall.webp/),
+      scripts: bytes(/\.js$/), layers: bytes(/\/prints\//), resolution: document.querySelector('canvas').width };
+  });
+  measurements.push(result);
+  console.log('Cold phone load', result);
+  assert.ok(result.total <= 1024 * 1024);
+  assert.ok(result.scripts <= 150 * 1024);
+  assert.ok(result.hero > 0 && result.hero <= 350 * 1024);
+  assert.ok(result.layers <= 2 * 1024 * 1024);
+  assert.ok(result.resolution <= phone.width * 1.5);
+  if (measurements.length === 1) {
+    await capture(page, '390-dawn');
+    await page.locator('.fly').tap();
+    await page.waitForTimeout(2200);
+    await page.locator('.explore').tap();
+    await page.waitForFunction(() => Math.abs(document.querySelector('#crossing').getBoundingClientRect().top) < 1);
+    await capture(page, '390-crossing');
+    await page.locator('.arrows a').last().tap();
+    await page.waitForFunction(() => Math.abs(document.querySelector('#night').getBoundingClientRect().top) < 1);
+    await capture(page, '390-night');
+    await page.locator('.explore').tap();
+    await page.waitForFunction(() => scrollY === 0);
+  }
+  await page.close();
+}
+
+async function journey() {
+  const page = await open({ viewport: desktop });
+  await page.waitForSelector('canvas');
+  await capture(page, '1440-dawn');
+  for (const selector of ['.brand', '#sound', '#motion', '.fly']) {
+    await page.keyboard.press('Tab');
+    assert.ok(await page.locator(selector).evaluate(el => el.matches(':focus-visible')));
+  }
+  await page.keyboard.press('Space');
+  await page.waitForTimeout(2100);
+  await navigate(page, 'ArrowRight', 1);
+  await capture(page, '1440-crossing');
+  await navigate(page, 'ArrowRight', 2);
+  await capture(page, '1440-night');
+  await navigate(page, 'ArrowLeft', 1);
+  await page.goBack();
+  await page.waitForFunction(() => location.hash === '#night');
+  await page.locator('.brand').click();
+  await page.waitForFunction(() => scrollY === 0);
+  for (const state of ['true', 'false']) {
+    await page.locator('#sound').click();
+    assert.equal(await page.locator('#sound').getAttribute('aria-pressed'), state);
+  }
+  await page.locator('#motion').click();
+  assert.equal(await page.locator('canvas').count(), 0);
+  await page.locator('#motion').click();
+  await page.waitForSelector('canvas');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.waitForSelector('canvas', { state: 'detached' });
+  await navigate(page, 'ArrowRight', 1);
+  await navigate(page, 'ArrowLeft', 0);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.waitForSelector('canvas');
+  for (const [width, height] of [[320,568],[390,844],[768,1024],[1024,768],[844,390],[1440,900]]) {
+    await page.setViewportSize({ width, height });
+    await settle(page);
+    await checkSize(page, String(width));
+    await page.waitForSelector('canvas');
+    await capture(page, String(width));
+    await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
+    await settle(page);
+    await checkSize(page, width + ' enlarged');
+    if (width === 320) await capture(page, '320-large');
+    await page.evaluate(() => { document.documentElement.style.fontSize = ''; });
+    await settle(page);
+  }
+  await page.close();
+}
+
+async function fallbacks() {
+  for (const options of [{ javaScriptEnabled: false }, { reducedMotion: 'reduce' }]) {
+    console.log('Still print', options);
+    const page = await open({ viewport: phone, ...options });
+    assert.equal(await page.locator('canvas').count(), 0);
+    assert.ok(await page.locator('#dawn img').evaluate(img => img.naturalWidth > 0));
+    assert.ok(!(await page.evaluate(() => performance.getEntriesByType('resource').some(r => r.name.includes('/scene-')))));
+    await checkSize(page, JSON.stringify(options));
+    await page.close();
+  }
+  for (const [label, simulate] of Object.entries({
+    noWebGL: page => page.addInitScript(() => { HTMLCanvasElement.prototype.getContext = () => null; }),
+    textures: page => page.route('**/prints/*-2.webp', route => route.abort()),
+    images: page => page.route('**/*.webp', async route => {
+      await new Promise(resolve => setTimeout(resolve, 300));
+      await route.abort();
+    }),
+  })) {
+    console.log('Fallback', label);
+    const page = await open({ viewport: phone }, simulate);
+    await page.waitForFunction(() => document.documentElement.classList.contains('still'));
+    assert.equal(await page.locator('canvas').count(), 0);
+    await checkSize(page, label);
+    await navigate(page, 'ArrowRight', 1);
+    await page.close();
+  }
+}
+
+try {
+  console.log('Chromium', browser.version());
+  for (let i = 0; i < 3; i++) await mobile();
+  await writeFile(output + '/lab.json', JSON.stringify({ browser: browser.version(), measurements }, null, 2));
+  await journey();
+  await fallbacks();
+  assert.deepEqual(failures, []);
+  console.log('Passed navigation, responsive, keyboard, touch, motion and fallback checks.');
+} finally {
+  await browser.close();
+  await server.close();
+}

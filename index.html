@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>ORIZORA: KAGEMICHI — A Journey Through Edo · Coming soon</title>
+  <meta name="description" content="Coming soon from Orizora. Explore Edo-era Japan as a paper ninja in Kagemichi, a historical papercraft adventure.">
+  <link rel="icon" type="image/svg+xml" href="/crane.svg">
+  <link rel="stylesheet" href="/src/page.css">
+  <script type="module" src="/src/main.ts"></script>
+</head>
+<body>
+  <header>
+    <a class="brand" href="#dawn" aria-label="Orizora, return to the beginning">
+      <img src="/crane.svg" alt="" width="53" height="42">ORIZORA
+    </a>
+    <div class="tools">
+      <button id="sound" aria-pressed="false" aria-label="Ambient sound" hidden>
+        <svg aria-hidden="true" width="26" height="24" viewBox="0 0 26 24">
+          <path d="M2 10v4M6.4 6v12M10.8 3v18M15.2 8v8M19.6 5v14M24 10v4"/>
+        </svg>
+        <span>Sound off</span>
+      </button>
+      <button id="motion" class="round" aria-label="Pause motion" title="Pause motion" hidden>
+        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18">
+          <path class="pause" d="M6 3v12m6-12v12"/>
+          <path class="play" d="M5 3l9 6-9 6Z"/>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <div class="stage" aria-hidden="true"></div>
+  <button class="fly" aria-label="Make the paper crane fly" hidden></button>
+  <main>
+    <section id="dawn" aria-labelledby="title" tabindex="-1">
+      <picture>
+        <source media="(max-aspect-ratio: 1/1)" srcset="/dawn-tall.webp">
+        <img src="/dawn.webp" alt="A vermilion paper crane glides above a mountain lake and a pagoda at first light." width="1600" height="1000" fetchpriority="high">
+      </picture>
+      <div class="copy">
+        <p class="status">Coming soon</p>
+        <h1 id="title"><span class="sr">Orizora: </span>Kagemichi
+          <svg class="seal" role="img" lang="ja" aria-label="影道" viewBox="0 0 24 48">
+            <path d="M4 3h10v6H4zM4 6h10M9 9v3m-7 0h14M4 14h10v3H4zM9 17v5H7m-2-3-3 3m10-3 3 2M21 3l-5 5m6 2-6 5m6 1-6 6"/>
+            <path d="m3 27 3 3m-4 4h4v7l-4 4m4-4q2 4 6 4h10M11 26l2 3m6-3-2 3m-9 1h14m-7 0-1 3m-4 0h10v9H10zM10 36h10m-10 3h10"/>
+          </svg>
+        </h1>
+        <p class="subtitle">A Journey Through Edo</p>
+        <p class="intro">Explore the folds of Edo-era Japan in a papercraft ninja adventure.</p>
+      </div>
+    </section>
+
+    <section id="crossing" aria-labelledby="bridge-title" tabindex="-1">
+      <picture>
+        <source media="(max-aspect-ratio: 1/1)" srcset="/crossing-tall.webp">
+        <img src="/crossing.webp" alt="An arched red bridge crosses the river between banks of autumn maples." width="1600" height="1000" loading="lazy">
+      </picture>
+      <div class="copy">
+        <p class="status">Kagemichi</p>
+        <h2 id="bridge-title">Across the river</h2>
+        <p class="intro">Follow the river from one village to the next. Beyond the bridge, the rooftops offer a different path.</p>
+      </div>
+    </section>
+
+    <section id="night" aria-labelledby="night-title" tabindex="-1">
+      <picture>
+        <source media="(max-aspect-ratio: 1/1)" srcset="/night-tall.webp">
+        <img src="/night.webp" alt="Lanterns glow among the roofs of a hillside town under the moon." width="1600" height="1000" loading="lazy">
+      </picture>
+      <div class="copy">
+        <p class="status">Coming soon</p>
+        <h2 id="night-title">The summit bell</h2>
+        <p class="intro">Climb the landmarks of old Japan. Ring the bell at each summit and light a lantern to reveal its story.</p>
+      </div>
+    </section>
+  </main>
+
+  <nav aria-label="Landscape views">
+    <div class="counter">
+      <span id="number">01</span><span class="rule"></span><span>03</span>
+    </div>
+    <a class="explore" href="#crossing">
+      <span>Scroll to explore</span>
+      <svg width="16" height="25" viewBox="0 0 16 25" aria-hidden="true">
+        <path d="M8 1v21m-6-6 6 6 6-6"/>
+      </svg>
+    </a>
+    <div class="arrows">
+      <a class="round" href="#night" aria-label="Previous scene">
+        <svg width="23" height="20" viewBox="0 0 23 20" aria-hidden="true"><path d="M21 10H2m8-8-8 8 8 8"/></svg>
+      </a>
+      <a class="round" href="#crossing" aria-label="Next scene">
+        <svg width="23" height="20" viewBox="0 0 23 20" aria-hidden="true"><path d="M2 10h19m-8-8 8 8-8 8"/></svg>
+      </a>
+    </div>
+    <span class="sr" aria-live="polite"></span>
+  </nav>
+  <noscript><style>nav { display:none } header { position:absolute }</style></noscript>
+</body>
+</html>
