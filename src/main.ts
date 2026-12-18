@@ -22,13 +22,7 @@ let reading=false;
 
 installSound(document.querySelector('#sound')!);
 
-function position() {
-  const y=Math.max(0,window.scrollY);
-  const last=sections.length-1;
-  const offsets=sections.map(section=>section.offsetTop);
-  const from=offsets.reduce((index,offset,i)=>offset<=y?i:index,0);
-  progress=from>=last ? last : from+(y-offsets[from])/(offsets[from+1]-offsets[from]);
-  const index=Math.round(progress);
+function showChapter(index:number) {
   if(current!==index){
     current=index;
     const section=sections[index];
@@ -37,8 +31,18 @@ function position() {
     document.querySelector('#place')!.textContent=section.dataset.place!;
     document.querySelector('[aria-live]')!.textContent=section.querySelector('h1,h2')!.textContent!.trim();
     explore.href='#'+stops[index+1].id;
-    explore.querySelector('span')!.textContent=index===last?'Epilogue':'Scroll to explore';
+    explore.querySelector('span')!.textContent=index===sections.length-1?'Epilogue':'Scroll to explore';
   }
+}
+
+function position() {
+  const y=Math.max(0,window.scrollY);
+  const last=sections.length-1;
+  const offsets=sections.map(section=>section.offsetTop);
+  const from=offsets.reduce((index,offset,i)=>offset<=y?i:index,0);
+  progress=from>=last ? last : from+(y-offsets[from])/(offsets[from+1]-offsets[from]);
+  // While the canvas is visible, the rendered frame controls the chapter.
+  if(!host.firstElementChild)showChapter(Math.round(progress));
   const closing=Math.max(0,innerHeight+y-footer.offsetTop);
   nav.style.opacity=String(Math.max(0,1-closing/80));
   nav.inert=closing>=80;
@@ -48,13 +52,14 @@ function position() {
   header.style.translate=reading?'':shift;
   header.inert=!reading && closing>header.offsetTop+header.offsetHeight;
   fly.inert=closing>innerHeight*.4;
-  view?.update(progress);
+  view?.update(progress,closing);
 }
 
 function release(){
   fly.hidden=true;
   view?.dispose();
   view=undefined;
+  showChapter(Math.round(progress));
   copies.forEach(copy=>{copy.style.opacity='';copy.style.translate=''});
 }
 
@@ -78,7 +83,7 @@ async function configure(){
   try {
     const { createView }=await import('./scene');
     if(id!==generation)return;
-    view=createView(host,sections,fly,fallback);
+    view=createView(host,sections,fly,showChapter,fallback);
     position();
   } catch {fallback()}
 }
@@ -86,7 +91,11 @@ async function configure(){
 function layout(){
   root.classList.remove('reading');
   const expanded=parseFloat(getComputedStyle(root).fontSize)>=24
-    || sections.some(section=>section.clientHeight>innerHeight+2)
+    || sections.some((section,i)=>{
+      // Fixed captions don't contribute to the section's intrinsic height.
+      const style=getComputedStyle(section);
+      return copies[i].offsetHeight+parseFloat(style.paddingTop)+parseFloat(style.paddingBottom)>innerHeight+2;
+    })
     || header.scrollWidth>innerWidth || nav.scrollWidth>innerWidth;
   root.classList.toggle('reading',expanded);
   if(expanded)root.style.setProperty('--top',header.getBoundingClientRect().bottom+32+'px');
