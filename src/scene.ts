@@ -12,7 +12,10 @@ const ease = (value:number) => value*value*(3-2*value);
 const wideRoute = [[.668,.41,1], [.757,.323,.68], [.605,.42,.61], [.555,.30,.51]];
 const tallRoute = [[.478,.604,1], [.647,.562,.78], [.344,.59,.71], [.247,.536,.56]];
 
-export function createView(host:HTMLElement, sections:HTMLElement[], flyButton:HTMLButtonElement, fail:()=>void) {
+export function createView(
+  host:HTMLElement, sections:HTMLElement[], flyButton:HTMLButtonElement,
+  showChapter:(index:number)=>void, fail:()=>void,
+) {
   const names=sections.map(section=>section.id);
   const copies=sections.map(section=>section.querySelector<HTMLElement>('.copy')!);
   const canvas=document.createElement('canvas');
@@ -112,6 +115,7 @@ export function createView(host:HTMLElement, sections:HTMLElement[], flyButton:H
     crane.pose(.79+.32*flap-.28*slide+.045*mouseY);
     renderer.render(scene,camera);
     if(!canvas.isConnected)host.append(canvas);
+    showChapter(Math.round(progress));
 
     // A keyboard or touch activation must follow the crane, even between stops.
     flyButton.hidden=false;
@@ -124,7 +128,7 @@ export function createView(host:HTMLElement, sections:HTMLElement[], flyButton:H
       const opacity=1-ease(clamp((Math.abs(delta)-.16)/.34));
       copy.style.opacity=String(opacity);
       copy.style.pointerEvents=opacity<.5?'none':'';
-      copy.style.translate='0 '+((target-i-.12*delta)*height)+'px';
+      copy.style.transform='translateY('+(-.12*delta*height)+'px)';
     });
     if(progress!==target || seconds<2 || Math.abs(targetX-mouseX)+Math.abs(targetY-mouseY)>.002) invalidate();
   }
@@ -190,6 +194,7 @@ export function createView(host:HTMLElement, sections:HTMLElement[], flyButton:H
   return {
     fly,
     update(value:number){
+      if(value===target)return;
       target=value;
       if(!canvas.isConnected)progress=value;
       invalidate();

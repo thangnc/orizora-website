@@ -53,6 +53,10 @@ header a, header button, nav a { pointer-events: auto }
 #motion:not(.paused) .play, #motion.paused .pause { display: none }
 .stage, picture, picture img, canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none }
 .stage { position: fixed; z-index: 1 }
+/* Move the entire last scene together as the epilogue scrolls into view. */
+.stage, .fly, html:not(.reading) header, .stage:has(canvas) ~ main .copy {
+  translate: 0 var(--closing-shift, 0px);
+}
 .fly {
   position: fixed;
   z-index: 2;
@@ -70,12 +74,15 @@ body::after {
   pointer-events: none;
 }
 picture img { object-fit: fill; color: transparent }
-section {
+section, footer {
   position: relative;
   min-height: 100dvh;
   display: grid;
+}
+section {
+  --frame: max(7rem, 12svh) 0 max(11rem, 27svh) 8.3vw;
   align-items: center;
-  padding: max(7rem, 12svh) 0 max(11rem, 27svh) 8.3vw;
+  padding: var(--frame);
 }
 #night { color: var(--paper); --accent: #ffc599 }
 #night .intro { text-shadow: 0 1px 5px #152033 }
@@ -83,9 +90,10 @@ section {
 #edo picture { background: #fcebdc }
 .reading #edo { background: #fcebdc }
 footer {
-  position: relative;
   z-index: 4;
-  padding: clamp(3rem, 8svh, 6rem) 7vw max(2rem,env(safe-area-inset-bottom));
+  align-content: center;
+  justify-items: center;
+  padding: max(2rem,env(safe-area-inset-top)) 7vw max(2rem,env(safe-area-inset-bottom));
   background: #0a1c2a;
   color: var(--paper);
   text-align: center;
@@ -104,6 +112,13 @@ footer a { display: inline-block; margin-top: 1.8rem; padding: .85rem; font-size
 footer:focus { outline: none }
 #crossing picture { background: #ffedd3 }
 .copy { position: relative; z-index: 2; width: fit-content; max-width: 86vw }
+/* Match the section grid without letting native scrolling move the animated text. */
+.stage:has(canvas) ~ main .copy {
+  position: fixed;
+  inset: var(--frame);
+  height: fit-content;
+  margin-block: auto;
+}
 .status {
   display: flex;
   align-items: center;
@@ -154,7 +169,8 @@ nav { color: var(--paper); bottom: 0; background: linear-gradient(transparent, #
   .tools { gap: .6rem }
   #sound { min-width: 44px; justify-content: center }
   #sound span { display: none }
-  section { padding: max(6.5rem, 14svh) var(--edge) 58svh; align-items: start; justify-items: center }
+  section { --frame: max(6.5rem, 14svh) var(--edge) 58svh; align-items: start; justify-items: center }
+  .stage:has(canvas) ~ main .copy { margin: 0 auto auto; max-width: calc(100% - 2 * var(--edge)) }
   .copy { text-align: center; max-width: 100% }
   .status, h2 { justify-content: center }
   .status { font-size: .65rem; gap: .8rem }
@@ -177,7 +193,7 @@ nav { color: var(--paper); bottom: 0; background: linear-gradient(transparent, #
   #night .copy::before { background: radial-gradient(ellipse closest-side, #20314c 30%, transparent 100%) }
   header { top: .7rem }
   .brand { font-size: 1.2rem }
-  section { padding-block: 4.25rem 8rem }
+  section { --frame: 4.25rem 0 8rem 8.3vw }
   .intro { font-size: .875rem; max-width: 46vw; margin-top: .6rem; line-height: 1.4 }
   .subtitle { font-size: 1.3rem }
   nav { padding-block: 3.5rem 1.6rem }
@@ -185,7 +201,7 @@ nav { color: var(--paper); bottom: 0; background: linear-gradient(transparent, #
 }
 @media (max-aspect-ratio: 1/1) and (max-height: 760px) {
   header { top: max(.65rem, env(safe-area-inset-top)) }
-  section { padding-block: max(4.5rem, 11svh) 56svh }
+  section { --frame: max(4.5rem, 11svh) var(--edge) 56svh }
   h1, h2 { margin-top: .23em }
   .intro { margin-top: .6rem; line-height: 1.45; font-size: .875rem }
   nav { padding-bottom: max(1.95rem,env(safe-area-inset-bottom)) }

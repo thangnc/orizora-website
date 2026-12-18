@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
 import { preview } from 'vite';
-import { checkFlight } from './flight.mjs';
+import { checkClosing, checkFlight } from './flight.mjs';
 
 const server = await preview({ preview: { host: '127.0.0.1', port: 0 } });
 const url = server.resolvedUrls.local[0];
@@ -124,6 +124,7 @@ async function mobile() {
       await page.waitForFunction(id => Math.abs(document.getElementById(id).getBoundingClientRect().top) < 1, id);
       await capture(page, '390-' + id);
     }
+    await checkClosing(page);
     await page.locator('.explore').tap();
     await page.waitForFunction(() => document.querySelector('footer').getBoundingClientRect().bottom <= innerHeight+1);
     await capture(page, '390-closing');
@@ -148,6 +149,7 @@ async function journey() {
     await navigate(page, 'ArrowRight', i);
     await capture(page, '1440-' + prints[i]);
   }
+  await checkClosing(page);
   await page.keyboard.press('ArrowRight');
   await page.waitForFunction(() => document.querySelector('footer').getBoundingClientRect().bottom <= innerHeight+1);
   await capture(page, '1440-closing');
