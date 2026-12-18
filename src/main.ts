@@ -20,7 +20,7 @@ let paused=reduced.matches || Boolean(saveData);
 let generation=0;
 let reading=false;
 
-installSound(document.querySelector('#sound')!);
+const rustle=installSound(document.querySelector('#sound')!);
 
 function showChapter(index:number) {
   if(current!==index){
@@ -29,7 +29,11 @@ function showChapter(index:number) {
     root.classList.toggle('dark',section.id==='night');
     document.querySelector('#chapter')!.textContent=section.dataset.label!;
     document.querySelector('#place')!.textContent=section.dataset.place!;
-    document.querySelector('[aria-live]')!.textContent=section.querySelector('h1,h2')!.textContent!.trim();
+    const title=section.querySelector('h1,h2')!.textContent!.trim();
+    const speaker=section.querySelector('figcaption')!.textContent;
+    const line=section.querySelector('blockquote')!.textContent;
+    document.querySelector('[aria-live]')!.textContent=title+'. '+speaker+'. '+line;
+    rustle?.();
     explore.href='#'+stops[index+1].id;
     explore.querySelector('span')!.textContent=index===sections.length-1?'Epilogue':'Scroll to explore';
   }
@@ -57,7 +61,7 @@ function release(){
   view?.dispose();
   view=undefined;
   showChapter(Math.round(progress));
-  copies.forEach(copy=>{copy.style.opacity='';copy.style.transform=''});
+  copies.forEach(copy=>{copy.style.transform=''});
 }
 
 function fallback(){

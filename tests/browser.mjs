@@ -48,6 +48,10 @@ async function open(options, simulate) {
   assert.ok(await page.getByRole('heading', { name: /Orizora.*The Three Paths/i }).isVisible());
   assert.deepEqual(await page.locator('main h2').evaluateAll(nodes => nodes.map(h => h.textContent.trim())), ['Kagemichi', 'Yetgil', 'Zeeweg']);
   assert.equal(await page.locator('main .status').filter({ hasText: /Concept/ }).count(), 2);
+  assert.deepEqual(await page.locator('figure figcaption').allTextContents(),
+    ['Origami Crane', 'Kage', 'Joseon Witness', 'Dutch Sailor', 'Temple Storyteller']);
+  assert.equal(await page.locator('figure blockquote').filter({ hasText: /“.+”/ }).count(), 5);
+  assert.equal(await page.locator('.actor[role="img"][aria-label]').count(), 4);
   assert.equal(await page.locator('.arrows, [aria-label$=" scene"]').count(), 0);
   assert.ok(await page.evaluate(() => [...document.links].every(link =>
     link.hash && document.querySelector(link.hash) && link.origin === location.origin)));
@@ -70,7 +74,7 @@ async function checkSize(page, label) {
   const problems = await page.evaluate(() => {
     const bad = [];
     if (document.documentElement.scrollWidth > innerWidth) bad.push('horizontal scroll');
-    for (const element of document.querySelectorAll('h1, h2, p, a, button')) {
+    for (const element of document.querySelectorAll('h1, h2, p, a, button, blockquote, figcaption')) {
       const box = element.getBoundingClientRect();
       if (box.left < -1 || box.right > innerWidth + 1) bad.push(element.outerHTML.slice(0, 60));
     }
@@ -85,6 +89,15 @@ async function checkSize(page, label) {
 async function capture(page, name) {
   await settle(page);
   await page.screenshot({ path: output + '/' + name + '.png', scale: 'css' });
+}
+
+async function checkStillCharacter(page, id) {
+  const traveller = page.locator('#' + id + ' .traveller');
+  assert.equal(await traveller.locator('button').count(), 0);
+  assert.equal(await traveller.evaluate(el => el.getAnimations({ subtree: true }).length), 0);
+  const actor = traveller.getByRole('img');
+  assert.ok(await actor.isVisible());
+  assert.match(await actor.evaluate(el => getComputedStyle(el).backgroundImage), /travellers(-small)?\.webp/);
 }
 
 async function navigate(page, key, index) {
@@ -105,7 +118,8 @@ async function mobile() {
       return entries.filter(r => pattern.test(r.name)).reduce((n, r) => n + r.transferSize, 0);
     }
     return { ...window.lab, total: bytes(/./), hero: bytes(/dawn-tall.webp/),
-      scripts: bytes(/\.js$/), layers: bytes(/\/prints\//), resolution: document.querySelector('canvas').width };
+      scripts: bytes(/\.js$/), layers: bytes(/\/prints\//), characters: bytes(/travellers-small\.webp$/),
+      resolution: document.querySelector('canvas').width };
   });
   measurements.push(result);
   console.log('Cold phone load', result);
@@ -113,6 +127,7 @@ async function mobile() {
   assert.ok(result.scripts <= 150 * 1024);
   assert.ok(result.hero > 0 && result.hero <= 350 * 1024);
   assert.ok(result.layers <= 2 * 1024 * 1024);
+  assert.ok(result.characters > 0 && result.characters < 70 * 1024);
   assert.ok(result.resolution <= phone.width * 1.5);
   if (measurements.length === 1) {
     await checkFlight(page);
@@ -123,11 +138,13 @@ async function mobile() {
       await page.locator('.explore').tap();
       await page.waitForFunction(id => Math.abs(document.getElementById(id).getBoundingClientRect().top) < 1, id);
       await capture(page, '390-' + id);
+      await checkStillCharacter(page, id);
     }
     await checkClosing(page);
     await page.locator('.explore').tap();
     await page.waitForFunction(() => document.querySelector('footer').getBoundingClientRect().bottom <= innerHeight+1);
     await capture(page, '390-closing');
+    await checkStillCharacter(page, 'closing');
     await page.locator('footer a').tap();
     await page.waitForFunction(() => scrollY === 0);
   }
@@ -148,11 +165,13 @@ async function journey() {
   for (let i=1; i<prints.length; i++) {
     await navigate(page, 'ArrowRight', i);
     await capture(page, '1440-' + prints[i]);
+    await checkStillCharacter(page, prints[i]);
   }
   await checkClosing(page);
   await page.keyboard.press('ArrowRight');
   await page.waitForFunction(() => document.querySelector('footer').getBoundingClientRect().bottom <= innerHeight+1);
   await capture(page, '1440-closing');
+  await checkStillCharacter(page, 'closing');
   await navigate(page, 'ArrowLeft', 3);
   await navigate(page, 'ArrowLeft', 2);
   await page.goBack();
@@ -170,6 +189,7 @@ async function journey() {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.waitForSelector('canvas', { state: 'detached' });
   await navigate(page, 'ArrowRight', 1);
+  await checkStillCharacter(page, 'edo');
   await navigate(page, 'ArrowLeft', 0);
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.waitForSelector('canvas');
@@ -197,6 +217,8 @@ async function fallbacks() {
     assert.ok(await page.locator('#dawn img').evaluate(img => img.naturalWidth > 0));
     assert.ok(!(await page.evaluate(() => performance.getEntriesByType('resource').some(r => r.name.includes('/scene-')))));
     await checkSize(page, JSON.stringify(options));
+    await page.setViewportSize({ width: 320, height: 568 });
+    await checkSize(page, '320 ' + JSON.stringify(options));
     await page.close();
   }
   for (const [label, simulate] of Object.entries({
