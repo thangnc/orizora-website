@@ -6,6 +6,8 @@ export async function checkClosing(page) {
     const last = document.querySelector('#night');
     const caption = last.querySelector('.copy');
     const scene = document.querySelector('.stage');
+    const navigator = last.querySelector('.traveller');
+    const feet = () => navigator.getBoundingClientRect().bottom - scene.getBoundingClientRect().bottom;
     const footer = document.querySelector('#closing');
     const offset = () => caption.getBoundingClientRect().top - scene.getBoundingClientRect().top;
     const start = offset();
@@ -14,14 +16,14 @@ export async function checkClosing(page) {
       scrollTo({ top: last.offsetTop + fraction * innerHeight, behavior: 'instant' });
       for (let frame = 0; frame < 3; frame++) {
         await new Promise(requestAnimationFrame);
-        drift = Math.max(drift, Math.abs(offset() - start));
+        drift = Math.max(drift, Math.abs(offset() - start), Math.abs(feet()));
       }
     }
     return { path: last.offsetHeight, closing: footer.offsetHeight, drift };
   });
   console.log('Epilogue in CSS pixels', result);
   assert.equal(result.closing, result.path, 'Coming soon should fill the same screen as Path III');
-  assert.ok(result.drift < 1, 'Path III text should move with the scene as the footer enters and leaves');
+  assert.ok(result.drift < 1, 'Path III text and navigator must move with the scene at the footer');
 }
 
 // Project the crane body's origin from the actual WebGL transforms. This also
@@ -59,6 +61,10 @@ export async function checkFlight(page) {
         const titles = sampleTitles();
         for (const [i, y] of titles.entries()) {
           const opacity = Number(getComputedStyle(headings[i].closest('.copy')).opacity);
+          const speaker = headings[i].closest('section').querySelector('.traveller');
+          if (Number(getComputedStyle(speaker).opacity) !== opacity) {
+            throw new Error('speaker and dialogue faded on different frames');
+          }
           if (opacity > .8 && chapter.textContent !== headings[i].closest('section').dataset.label) {
             throw new Error('path label switched ahead of the visible heading');
           }

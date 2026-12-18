@@ -2,6 +2,7 @@
 export function installSound(button:HTMLButtonElement) {
   if (!window.AudioContext) return;
   let audio:AudioContext | undefined;
+  let noise:AudioBuffer;
   let active=false;
   let timer=0;
   function chime(ctx:AudioContext) {
@@ -21,11 +22,11 @@ export function installSound(button:HTMLButtonElement) {
   function start() {
     const ctx=new AudioContext();
     const length=4*ctx.sampleRate;
-    const buffer=ctx.createBuffer(1,length,ctx.sampleRate);
-    const data=buffer.getChannelData(0);
+    noise=ctx.createBuffer(1,length,ctx.sampleRate);
+    const data=noise.getChannelData(0);
     for(let i=0;i<length;i++)data[i]=Math.random()*2-1;
     const air=ctx.createBufferSource(), filter=ctx.createBiquadFilter(), gain=ctx.createGain();
-    air.buffer=buffer;
+    air.buffer=noise;
     air.loop=true;
     filter.type='lowpass';
     filter.frequency.value=430;
@@ -53,4 +54,23 @@ export function installSound(button:HTMLButtonElement) {
   document.addEventListener('visibilitychange',sync);
   window.addEventListener('pagehide',()=>{clearTimeout(timer);void audio?.suspend()});
   window.addEventListener('pageshow',e=>{if(e.persisted)sync()});
+
+  // Reuse the wind noise for a brief paper sound as the speaker changes.
+  let next=0;
+  return function rustle(){
+    if(!active || !audio || audio.state!=='running' || document.hidden)return;
+    const t=audio.currentTime;
+    if(t<next)return;
+    next=t+.35;
+    const paper=audio.createBufferSource(), filter=audio.createBiquadFilter(), gain=audio.createGain();
+    paper.buffer=noise;
+    filter.type='bandpass';
+    filter.frequency.setValueAtTime(2400,t);
+    filter.frequency.exponentialRampToValueAtTime(800,t+.23);
+    gain.gain.setValueAtTime(0,t);
+    gain.gain.linearRampToValueAtTime(.045,t+.035);
+    gain.gain.exponentialRampToValueAtTime(.0001,t+.24);
+    paper.connect(filter).connect(gain).connect(audio.destination);
+    paper.start(t,0,.25);
+  };
 }

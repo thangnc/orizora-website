@@ -126,7 +126,8 @@ export function createView(
     copies.forEach((copy,i)=>{
       const delta=progress-i;
       const opacity=1-ease(clamp((Math.abs(delta)-.16)/.34));
-      copy.style.opacity=String(opacity);
+      // The speaker and the caption always belong to the same rendered frame.
+      sections[i].style.setProperty('--presence',String(opacity));
       copy.style.pointerEvents=opacity<.5?'none':'';
       copy.style.transform='translateY('+(-.12*delta*height)+'px)';
     });
@@ -205,6 +206,7 @@ export function createView(
       listeners.abort();
       cancelAnimationFrame(frame);
       canvas.remove();
+      sections.forEach(section=>section.style.removeProperty('--presence'));
       copies.forEach(copy=>{copy.style.pointerEvents=""});
       for(const mesh of cuts.flat()){
         mesh.material.map?.dispose();
