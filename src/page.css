@@ -1,0 +1,230 @@
+@import "@fontsource/cormorant-garamond/latin-500.css";
+@import "@fontsource/cormorant-garamond/latin-500-italic.css";
+@import "@fontsource/be-vietnam-pro/latin-400.css";
+@import "@fontsource/be-vietnam-pro/latin-500.css";
+
+:root {
+  --ink: #192f35;
+  --accent: #a33621;
+  --paper: #faf7ee;
+  --edge: clamp(1.25rem, 4.5vw, 6rem);
+  --serif: "Cormorant Garamond", Georgia, serif;
+  font: 100% "Be Vietnam Pro", system-ui, sans-serif;
+  color: var(--ink);
+  background: #f7eedc;
+}
+* { box-sizing: border-box }
+body, p, h1, h2 { margin: 0 }
+a, button { color: inherit; text-decoration: none; -webkit-tap-highlight-color: transparent }
+button { background: transparent; border: 0; padding: 0; cursor: pointer; font: inherit }
+[hidden] { display: none !important }
+:focus-visible { outline: 3px solid currentColor; outline-offset: 4px }
+section:focus { outline: none }
+svg { fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round }
+
+header, nav {
+  position: fixed;
+  inset-inline: 0;
+  display: flex;
+  z-index: 3;
+  align-items: center;
+  justify-content: space-between;
+  padding-inline: max(var(--edge),env(safe-area-inset-left)) max(var(--edge),env(safe-area-inset-right));
+  pointer-events: none;
+}
+header { top: max(4.5svh, env(safe-area-inset-top)) }
+header a, header button, nav a { pointer-events: auto }
+.brand, .tools, #sound, .explore, .round { display: flex; align-items: center }
+.brand { font: 500 clamp(1.35rem, 2vw, 2rem)/1 var(--serif); letter-spacing: .15em; gap: .5em; min-height: 44px; -webkit-text-stroke: .4px }
+.brand img { width: 1.72em; height: auto }
+.tools { gap: clamp(.9rem, 2.1vw, 2.25rem) }
+#sound { min-height: 44px; font-size: .84rem; font-weight: 500; gap: .8rem }
+#sound svg { stroke-width: 1.8 }
+#sound[aria-pressed=true] svg { color: var(--accent) }
+.round {
+  border: 1px solid color-mix(in srgb, currentColor 52%, transparent);
+  border-radius: 50%;
+  width: 44px;
+  height: 44px;
+  justify-content: center;
+}
+.pause { stroke-width: 2.5 }
+.play { fill: currentColor }
+#motion:not(.paused) .play, #motion.paused .pause { display: none }
+.stage, picture, picture img, canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none }
+.stage { position: fixed; z-index: 1 }
+.fly {
+  position: fixed;
+  z-index: 2;
+  transform: translate(-50%, -50%);
+  min-width: 44px;
+  min-height: 44px;
+}
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  background: url(/prints/grain.webp) repeat;
+  opacity: .048;
+  pointer-events: none;
+}
+picture img { object-fit: fill; color: transparent }
+section {
+  position: relative;
+  min-height: 100dvh;
+  display: grid;
+  align-items: center;
+  padding: max(7rem, 12svh) 0 max(11rem, 27svh) 8.3vw;
+}
+#night { color: var(--paper); --accent: #ffc599 }
+#night .intro { text-shadow: 0 1px 5px #152033 }
+#night picture { background: #172944 }
+#edo picture { background: #fcebdc }
+.reading #edo { background: #fcebdc }
+footer {
+  position: relative;
+  z-index: 4;
+  padding: clamp(3rem, 8svh, 6rem) 7vw max(2rem,env(safe-area-inset-bottom));
+  background: #0a1c2a;
+  color: var(--paper);
+  text-align: center;
+  line-height: 1.6;
+}
+footer h2, .reading footer h2 {
+  display: block;
+  margin: .3em 0;
+  font-size: clamp(2.6rem, 6vw, 6rem);
+  line-height: 1;
+  text-transform: none;
+}
+footer img { margin-bottom: 1rem }
+footer p:first-of-type { color: #ffcfac; font-size: .72rem; letter-spacing: .2em; text-transform: uppercase }
+footer a { display: inline-block; margin-top: 1.8rem; padding: .85rem; font-size: .85rem; text-decoration: underline; text-underline-offset: .4em }
+footer:focus { outline: none }
+#crossing picture { background: #ffedd3 }
+.copy { position: relative; z-index: 2; width: fit-content; max-width: 86vw }
+.status {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  font-weight: 500;
+  font-size: clamp(.72rem, .87vw, .9rem);
+  letter-spacing: .28em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.status::before { content: ""; width: clamp(2rem,3.4vw,4rem); height: 1px; background: currentColor }
+h1, h2 { font: 500 min(7vw,13svh)/1 var(--serif); margin: .22em 0 .08em; letter-spacing: -.045em }
+h2 { display: flex; align-items: center; gap: .18em; text-transform: uppercase }
+.seal {
+  width: .265em;
+  height: .53em;
+  flex: none;
+  background: #ad3e27;
+  color: #fff2d6;
+  padding: .02em;
+  transform: rotate(3deg);
+  border-radius: .025em;
+  outline: .012em solid #ad3e27;
+  outline-offset: .014em;
+}
+h1 { font-size: min(6.55vw,12svh) }
+.subtitle { font: italic 500 clamp(1.65rem, 2.7vw, 3.5rem)/1.15 var(--serif); letter-spacing: -.015em }
+.intro { font-size: clamp(1rem, 1.16vw, 1.3rem); line-height: 1.75; margin-top: clamp(1rem, 2.8svh, 2rem); max-width: min(27em, 38vw); text-wrap: pretty }
+nav { color: var(--paper); bottom: 0; background: linear-gradient(transparent, #071d28ab 55%, #071d28db); min-height: 70px; padding-block: 6.25rem max(7svh,env(safe-area-inset-bottom)); font: 500 1.25rem var(--serif) }
+#place { font: 500 .7rem "Be Vietnam Pro", sans-serif; letter-spacing: .2em; text-transform: uppercase }
+.explore { position: absolute; left: 50%; transform: translateX(-50%); min-height: 44px; justify-content: center; flex-direction: column; gap: .8rem; font-family: "Be Vietnam Pro", sans-serif; font-size: .68rem; text-transform: uppercase; letter-spacing: .22em; font-weight: 500; padding: 6px }
+
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+.dark header { color: var(--paper); --accent: #ffb58b }
+.dark .brand img { filter: brightness(1.8) }
+@media (hover: hover) {
+  .round:hover { background: var(--ink); color: var(--paper); border-color: var(--ink) }
+  .dark .round:hover { background: var(--paper); color: var(--ink) }
+  #sound:hover { color: var(--accent) }
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.still) { scroll-behavior: smooth }
+  .round, #sound, header { transition: color .25s, background-color .25s, border-color .25s }
+}
+@media (max-aspect-ratio: 1/1) {
+  header { top: max(2.75svh, env(safe-area-inset-top)) }
+  .brand { font-size: clamp(1.08rem, 4vw, 1.55rem) }
+  .tools { gap: .6rem }
+  #sound { min-width: 44px; justify-content: center }
+  #sound span { display: none }
+  section { padding: max(6.5rem, 14svh) var(--edge) 58svh; align-items: start; justify-items: center }
+  .copy { text-align: center; max-width: 100% }
+  .status, h2 { justify-content: center }
+  .status { font-size: .65rem; gap: .8rem }
+  .status::after { content: ""; width: 2rem; background: currentColor; height: 1px }
+  h1, h2 { font-size: min(12.85vw, 8svh); margin-top: .32em }
+  .subtitle { font-size: clamp(1.45rem,5.9vw,2.2rem) }
+  .intro { max-width: min(26em, 84vw); margin: 1rem auto 0; font-size: clamp(.92rem, 3.5vw, 1.05rem); line-height: 1.55 }
+  nav { padding-bottom: max(2.4rem,env(safe-area-inset-bottom)); font-size: 1.05rem }
+  #place { font-size: .57rem; letter-spacing: .1em }
+  .explore { font-size: .625rem; letter-spacing: .12em; gap: .4rem; width: 8rem; text-align: center }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .copy::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: -25% -12% -40% -34%;
+    background: radial-gradient(ellipse closest-side, #fff2df 30%, transparent 100%);
+  }
+  #night .copy::before { background: radial-gradient(ellipse closest-side, #20314c 30%, transparent 100%) }
+  header { top: .7rem }
+  .brand { font-size: 1.2rem }
+  section { padding-block: 4.25rem 8rem }
+  .intro { font-size: .875rem; max-width: 46vw; margin-top: .6rem; line-height: 1.4 }
+  .subtitle { font-size: 1.3rem }
+  nav { padding-block: 3.5rem 1.6rem }
+  .explore { flex-direction: row }
+}
+@media (max-aspect-ratio: 1/1) and (max-height: 760px) {
+  header { top: max(.65rem, env(safe-area-inset-top)) }
+  section { padding-block: max(4.5rem, 11svh) 56svh }
+  h1, h2 { margin-top: .23em }
+  .intro { margin-top: .6rem; line-height: 1.45; font-size: .875rem }
+  nav { padding-bottom: max(1.95rem,env(safe-area-inset-bottom)) }
+}
+@media (max-width: 380px) {
+  .explore { width: 5rem; font-size: .58rem; gap: .15rem }
+}
+@media (max-width: 640px) and (orientation: landscape) {
+  .intro { font-size: .8rem; margin-top: .4rem }
+  .explore { font-size: .57rem; letter-spacing: .1em }
+  .tools { gap: .5rem }
+  #sound span { display: none }
+}
+/* When enlarged text needs more than a screen, let the artwork follow it in flow. */
+.reading header { position: absolute; color: var(--ink); flex-wrap: wrap; gap: .5rem }
+.reading .brand { font-size: min(6vw, 1.5rem) }
+.reading .brand img { filter: none }
+.reading #sound span, .reading nav { display: none }
+.reading #sound { min-width: 44px; justify-content: center }
+.reading section {
+  padding: var(--top, 6rem) 6vw 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+.reading #crossing { background: #f4dbb7 }
+.reading #night { background: #14233f }
+.reading .copy, .reading .intro { max-width: min(88vw, 34em); overflow-wrap: anywhere }
+.reading .copy::before { display: none }
+.reading .intro { margin-inline: auto }
+.reading .status { letter-spacing: .14em }
+.reading .status::before, .reading .status::after { display: none }
+.reading .status, .reading h2 { justify-content: center }
+.reading h1 { font-size: min(12.5vw, 7rem) }
+.reading h2 { font-size: min(13vw, 6rem) }
+.reading picture { position: relative; width: 100vw; order: 1; height: min(65svh, 80vw); margin-top: 1rem; mask-image: linear-gradient(transparent, black 15%) }
+.reading picture img { object-fit: cover; object-position: center 80% }
+@media (forced-colors: active) {
+  .stage, picture, body::after { display: none }
+  .round { border-color: ButtonText }
+}

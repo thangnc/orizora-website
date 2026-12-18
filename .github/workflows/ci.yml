@@ -12,7 +12,8 @@ permissions:
 jobs:
   checks:
     name: Website and harness
-    runs-on: ubuntu-latest
+    # Playwright 1.60 cannot install Chromium on Ubuntu 26.04.
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -23,3 +24,14 @@ jobs:
           node-version: '26'
       - run: npm ci --ignore-scripts
       - run: npm test
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:browser
+      - name: Attach phone and desktop screenshots for review
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coming-soon-screenshots
+          path: |
+            artifacts/coming-soon/390-*.png
+            artifacts/coming-soon/1440-*.png
+          if-no-files-found: error

@@ -1,0 +1,119 @@
+import { installSound } from './sound';
+
+const root=document.documentElement;
+const host=document.querySelector<HTMLElement>('.stage')!;
+const sections=[...document.querySelectorAll<HTMLElement>('main section')];
+const footer=document.querySelector<HTMLElement>('footer')!;
+const nav=document.querySelector('nav')!;
+const stops=[...sections,footer];
+const copies=document.querySelectorAll<HTMLElement>('.copy');
+const explore=document.querySelector<HTMLAnchorElement>('.explore')!;
+const motion=document.querySelector<HTMLButtonElement>('#motion')!;
+const fly=document.querySelector<HTMLButtonElement>('.fly')!;
+const header=document.querySelector('header')!;
+const forcedColors=matchMedia('(forced-colors: active)');
+const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+const saveData=(navigator as Navigator & {connection?:{saveData?:boolean}}).connection?.saveData;
+let view:ReturnType<typeof import('./scene').createView> | undefined;
+let current=-1, progress=0;
+let paused=reduced.matches || Boolean(saveData);
+let generation=0;
+let reading=false;
+
+installSound(document.querySelector('#sound')!);
+
+function position() {
+  const y=Math.max(0,window.scrollY);
+  const last=sections.length-1;
+  const offsets=sections.map(section=>section.offsetTop);
+  const from=offsets.reduce((index,offset,i)=>offset<=y?i:index,0);
+  progress=from>=last ? last : from+(y-offsets[from])/(offsets[from+1]-offsets[from]);
+  const index=Math.round(progress);
+  if(current!==index){
+    current=index;
+    const section=sections[index];
+    root.classList.toggle('dark',section.id==='night');
+    document.querySelector('#chapter')!.textContent=section.dataset.label!;
+    document.querySelector('#place')!.textContent=section.dataset.place!;
+    document.querySelector('[aria-live]')!.textContent=section.querySelector('h1,h2')!.textContent!.trim();
+    explore.href='#'+stops[index+1].id;
+    explore.querySelector('span')!.textContent=index===last?'Epilogue':'Scroll to explore';
+  }
+  const closing=Math.max(0,innerHeight+y-footer.offsetTop);
+  nav.style.opacity=String(Math.max(0,1-closing/80));
+  nav.inert=closing>=80;
+  const shift=closing>0?'0 '+(-closing)+'px':'';
+  host.style.translate=shift;
+  fly.style.translate=shift;
+  header.style.translate=reading?'':shift;
+  header.inert=!reading && closing>header.offsetTop+header.offsetHeight;
+  fly.inert=closing>innerHeight*.4;
+  view?.update(progress);
+}
+
+function release(){
+  fly.hidden=true;
+  view?.dispose();
+  view=undefined;
+  copies.forEach(copy=>{copy.style.opacity='';copy.style.translate=''});
+}
+
+function fallback(){
+  release();
+  motion.hidden=true;
+  root.classList.add('still');
+}
+
+async function configure(){
+  const id=++generation;
+  release();
+  root.classList.toggle('still',paused);
+  motion.classList.toggle('paused',paused);
+  const label=paused?'Enable motion':'Pause motion';
+  motion.setAttribute('aria-label',label);
+  motion.title=label;
+  motion.hidden=false;
+  if(reading || forcedColors.matches)return fallback();
+  if(paused)return;
+  try {
+    const { createView }=await import('./scene');
+    if(id!==generation)return;
+    view=createView(host,sections,fly,fallback);
+    position();
+  } catch {fallback()}
+}
+
+function layout(){
+  root.classList.remove('reading');
+  const expanded=parseFloat(getComputedStyle(root).fontSize)>=24
+    || sections.some(section=>section.clientHeight>innerHeight+2)
+    || header.scrollWidth>innerWidth || nav.scrollWidth>innerWidth;
+  root.classList.toggle('reading',expanded);
+  if(expanded)root.style.setProperty('--top',header.getBoundingClientRect().bottom+32+'px');
+  if(expanded!==reading){
+    reading=expanded;
+    void configure();
+  }
+  position();
+}
+fly.onclick=()=>view?.fly();
+motion.onclick=()=>{paused=!paused;void configure()};
+forcedColors.onchange=()=>void configure();
+reduced.onchange=()=>{paused=reduced.matches || Boolean(saveData);void configure()};
+window.addEventListener('scroll',position,{passive:true});
+window.addEventListener('resize',layout);
+const observer=new ResizeObserver(layout);
+copies.forEach(copy=>observer.observe(copy));
+window.addEventListener('keydown',e=>{
+  if(reading || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey)return;
+  if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
+    e.preventDefault();
+    const index=nav.inert?sections.length:current;
+    const target=index+(e.key==='ArrowRight'?1:-1);
+    if(stops[target])location.hash=stops[target].id;
+  }
+});
+window.addEventListener('pagehide',()=>{generation++;release()});
+window.addEventListener('pageshow',e=>{if(e.persisted)void configure()});
+layout();
+requestAnimationFrame(()=>requestAnimationFrame(()=>void configure()));
