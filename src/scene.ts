@@ -43,7 +43,7 @@ export function createView(
   let generation=0, progress=0, mouseX=0, mouseY=0, targetX=0, targetY=0;
   let frame=0, last=0, launch=-Infinity;
   let ready=false;
-  let target=0, closing=0;
+  let target=0;
   let density=1.5, slowFrames=0;
 
   function draw(time:number) {
@@ -128,7 +128,7 @@ export function createView(
       const opacity=1-ease(clamp((Math.abs(delta)-.16)/.34));
       copy.style.opacity=String(opacity);
       copy.style.pointerEvents=opacity<.5?'none':'';
-      copy.style.translate='0 '+(-.12*delta*height-closing)+'px';
+      copy.style.transform='translateY('+(-.12*delta*height)+'px)';
     });
     if(progress!==target || seconds<2 || Math.abs(targetX-mouseX)+Math.abs(targetY-mouseY)>.002) invalidate();
   }
@@ -193,9 +193,9 @@ export function createView(
 
   return {
     fly,
-    update(value:number,footerOverlap:number){
+    update(value:number){
+      if(value===target)return;
       target=value;
-      closing=footerOverlap;
       if(!canvas.isConnected)progress=value;
       invalidate();
     },

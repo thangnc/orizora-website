@@ -46,13 +46,10 @@ function position() {
   const closing=Math.max(0,innerHeight+y-footer.offsetTop);
   nav.style.opacity=String(Math.max(0,1-closing/80));
   nav.inert=closing>=80;
-  const shift=closing>0?'0 '+(-closing)+'px':'';
-  host.style.translate=shift;
-  fly.style.translate=shift;
-  header.style.translate=reading?'':shift;
+  root.style.setProperty('--closing-shift',-closing+'px');
   header.inert=!reading && closing>header.offsetTop+header.offsetHeight;
   fly.inert=closing>innerHeight*.4;
-  view?.update(progress,closing);
+  view?.update(progress);
 }
 
 function release(){
@@ -60,7 +57,7 @@ function release(){
   view?.dispose();
   view=undefined;
   showChapter(Math.round(progress));
-  copies.forEach(copy=>{copy.style.opacity='';copy.style.translate=''});
+  copies.forEach(copy=>{copy.style.opacity='';copy.style.transform=''});
 }
 
 function fallback(){

@@ -1,5 +1,29 @@
 import assert from 'node:assert/strict';
 
+// Start on Path III and reverse before the epilogue has filled the viewport.
+export async function checkClosing(page) {
+  const result = await page.evaluate(async () => {
+    const last = document.querySelector('#night');
+    const caption = last.querySelector('.copy');
+    const scene = document.querySelector('.stage');
+    const footer = document.querySelector('#closing');
+    const offset = () => caption.getBoundingClientRect().top - scene.getBoundingClientRect().top;
+    const start = offset();
+    let drift = 0;
+    for (const fraction of [.35, .15, 0]) {
+      scrollTo({ top: last.offsetTop + fraction * innerHeight, behavior: 'instant' });
+      for (let frame = 0; frame < 3; frame++) {
+        await new Promise(requestAnimationFrame);
+        drift = Math.max(drift, Math.abs(offset() - start));
+      }
+    }
+    return { path: last.offsetHeight, closing: footer.offsetHeight, drift };
+  });
+  console.log('Epilogue in CSS pixels', result);
+  assert.equal(result.closing, result.path, 'Coming soon should fill the same screen as Path III');
+  assert.ok(result.drift < 1, 'Path III text should move with the scene as the footer enters and leaves');
+}
+
 // Project the crane body's origin from the actual WebGL transforms. This also
 // catches a fixed hit target drifting away from the moving artwork.
 export async function checkFlight(page) {

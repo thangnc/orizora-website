@@ -53,6 +53,10 @@ header a, header button, nav a { pointer-events: auto }
 #motion:not(.paused) .play, #motion.paused .pause { display: none }
 .stage, picture, picture img, canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none }
 .stage { position: fixed; z-index: 1 }
+/* Move the entire last scene together as the epilogue scrolls into view. */
+.stage, .fly, html:not(.reading) header, .stage:has(canvas) ~ main .copy {
+  translate: 0 var(--closing-shift, 0px);
+}
 .fly {
   position: fixed;
   z-index: 2;
@@ -70,11 +74,13 @@ body::after {
   pointer-events: none;
 }
 picture img { object-fit: fill; color: transparent }
-section {
-  --frame: max(7rem, 12svh) 0 max(11rem, 27svh) 8.3vw;
+section, footer {
   position: relative;
   min-height: 100dvh;
   display: grid;
+}
+section {
+  --frame: max(7rem, 12svh) 0 max(11rem, 27svh) 8.3vw;
   align-items: center;
   padding: var(--frame);
 }
@@ -84,9 +90,10 @@ section {
 #edo picture { background: #fcebdc }
 .reading #edo { background: #fcebdc }
 footer {
-  position: relative;
   z-index: 4;
-  padding: clamp(3rem, 8svh, 6rem) 7vw max(2rem,env(safe-area-inset-bottom));
+  align-content: center;
+  justify-items: center;
+  padding: max(2rem,env(safe-area-inset-top)) 7vw max(2rem,env(safe-area-inset-bottom));
   background: #0a1c2a;
   color: var(--paper);
   text-align: center;
