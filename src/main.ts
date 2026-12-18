@@ -2,11 +2,11 @@ import { installSound } from './sound';
 
 const root=document.documentElement;
 const host=document.querySelector<HTMLElement>('.stage')!;
-const sections=[...document.querySelectorAll('main section')];
-const names=sections.map(section=>section.id);
-const labels=['Dawn at the lake','Across the river','The summit bell'];
+const sections=[...document.querySelectorAll<HTMLElement>('main section')];
+const footer=document.querySelector<HTMLElement>('footer')!;
+const nav=document.querySelector('nav')!;
+const stops=[...sections,footer];
 const copies=document.querySelectorAll<HTMLElement>('.copy');
-const arrows=document.querySelectorAll<HTMLAnchorElement>('.arrows a');
 const explore=document.querySelector<HTMLAnchorElement>('.explore')!;
 const motion=document.querySelector<HTMLButtonElement>('#motion')!;
 const fly=document.querySelector<HTMLButtonElement>('.fly')!;
@@ -23,24 +23,32 @@ let reading=false;
 installSound(document.querySelector('#sound')!);
 
 function position() {
-  const y=window.scrollY;
-  const start=sections[1].getBoundingClientRect().top+y;
-  const end=sections[2].getBoundingClientRect().top+y;
-  progress=Math.min(2,Math.max(0,y<start ? y/start : 1+(y-start)/(end-start)));
+  const y=Math.max(0,window.scrollY);
+  const last=sections.length-1;
+  const offsets=sections.map(section=>section.offsetTop);
+  const from=offsets.reduce((index,offset,i)=>offset<=y?i:index,0);
+  progress=from>=last ? last : from+(y-offsets[from])/(offsets[from+1]-offsets[from]);
   const index=Math.round(progress);
-  root.style.setProperty('--progress',((1+progress)/3*100)+'%');
   if(current!==index){
     current=index;
-    root.classList.toggle('dark',index===2);
-    document.querySelector('#number')!.textContent='0'+(index+1);
-    document.querySelector('[aria-live]')!.textContent=labels[index];
-    arrows[0].href='#'+names[(index+2)%3];
-    arrows[1].href='#'+names[(index+1)%3];
-    explore.href=arrows[1].href;
-    explore.classList.toggle('back',index===2);
-    explore.querySelector('span')!.textContent=index===2?'Back to start':'Scroll to explore';
+    const section=sections[index];
+    root.classList.toggle('dark',section.id==='night');
+    document.querySelector('#chapter')!.textContent=section.dataset.label!;
+    document.querySelector('#place')!.textContent=section.dataset.place!;
+    document.querySelector('[aria-live]')!.textContent=section.querySelector('h1,h2')!.textContent!.trim();
+    explore.href='#'+stops[index+1].id;
+    explore.querySelector('span')!.textContent=index===last?'Epilogue':'Scroll to explore';
   }
-  if(view) view.update(progress);
+  const closing=Math.max(0,innerHeight+y-footer.offsetTop);
+  nav.style.opacity=String(Math.max(0,1-closing/80));
+  nav.inert=closing>=80;
+  const shift=closing>0?'0 '+(-closing)+'px':'';
+  host.style.translate=shift;
+  fly.style.translate=shift;
+  header.style.translate=reading?'':shift;
+  header.inert=!reading && closing>header.offsetTop+header.offsetHeight;
+  fly.inert=closing>innerHeight*.4;
+  view?.update(progress);
 }
 
 function release(){
@@ -70,40 +78,29 @@ async function configure(){
   try {
     const { createView }=await import('./scene');
     if(id!==generation)return;
-    view=createView(host,names,fallback,()=>{fly.hidden=false;move()});
+    view=createView(host,sections,fly,fallback);
     position();
   } catch {fallback()}
-}
-
-function move(){
-  position();
-  // As the camera advances, keep the outgoing heading on its patch of sky.
-  if(!view || !host.childElementCount)return;
-  copies.forEach((copy,i)=>{
-    const delta=progress-i;
-    copy.style.opacity=String(Math.max(0,1-Math.abs(delta)*2.45));
-    copy.style.translate='0 '+(delta*host.clientHeight*.88)+'px';
-  });
 }
 
 function layout(){
   root.classList.remove('reading');
   const expanded=parseFloat(getComputedStyle(root).fontSize)>=24
     || sections.some(section=>section.clientHeight>innerHeight+2)
-    || header.scrollWidth>innerWidth || document.querySelector('nav')!.scrollWidth>innerWidth;
+    || header.scrollWidth>innerWidth || nav.scrollWidth>innerWidth;
   root.classList.toggle('reading',expanded);
   if(expanded)root.style.setProperty('--top',header.getBoundingClientRect().bottom+32+'px');
   if(expanded!==reading){
     reading=expanded;
     void configure();
   }
-  move();
+  position();
 }
 fly.onclick=()=>view?.fly();
 motion.onclick=()=>{paused=!paused;void configure()};
 forcedColors.onchange=()=>void configure();
 reduced.onchange=()=>{paused=reduced.matches || Boolean(saveData);void configure()};
-window.addEventListener('scroll',move,{passive:true});
+window.addEventListener('scroll',position,{passive:true});
 window.addEventListener('resize',layout);
 const observer=new ResizeObserver(layout);
 copies.forEach(copy=>observer.observe(copy));
@@ -111,7 +108,9 @@ window.addEventListener('keydown',e=>{
   if(reading || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey)return;
   if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
     e.preventDefault();
-    arrows[e.key==='ArrowRight'?1:0].click();
+    const index=nav.inert?sections.length:current;
+    const target=index+(e.key==='ArrowRight'?1:-1);
+    if(stops[target])location.hash=stops[target].id;
   }
 });
 window.addEventListener('pagehide',()=>{generation++;release()});

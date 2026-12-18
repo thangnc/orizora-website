@@ -7,7 +7,7 @@ const save = (path,data) => writeFile(path, Buffer.from(data.split(',')[1],'base
 try {
   const page=await browser.newPage();
   await mkdir('public/prints',{recursive:true});
-  for (const [index,scene] of ['dawn','crossing','night'].entries()) {
+  for (const [index,scene] of ['dawn','crossing','night','edo'].entries()) {
     for (const portrait of [false,true]) {
       // Serialize our own drawing function for an otherwise empty browser document.
       const data = await page.evaluate('('+printLandscape.toString()+')('+index+','+portrait+')'+

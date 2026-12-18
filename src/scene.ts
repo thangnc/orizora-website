@@ -8,7 +8,13 @@ const depth = [2300, 1900, 1150, 610];
 const clamp = (value:number) => Math.max(0, Math.min(1,value));
 const ease = (value:number) => value*value*(3-2*value);
 
-export function createView(host:HTMLElement, names:string[], fail:()=>void, onReady:()=>void) {
+// Normalized screen coordinates keep each landing in the open part of its print.
+const wideRoute = [[.668,.41,1], [.757,.323,.68], [.605,.42,.61], [.555,.30,.51]];
+const tallRoute = [[.478,.604,1], [.647,.562,.78], [.344,.59,.71], [.247,.536,.56]];
+
+export function createView(host:HTMLElement, sections:HTMLElement[], flyButton:HTMLButtonElement, fail:()=>void) {
+  const names=sections.map(section=>section.id);
+  const copies=sections.map(section=>section.querySelector<HTMLElement>('.copy')!);
   const canvas=document.createElement('canvas');
   // High-density displays already supersample the edges of the paper.
   const antialias=devicePixelRatio<1.5;
@@ -34,6 +40,7 @@ export function createView(host:HTMLElement, names:string[], fail:()=>void, onRe
   let generation=0, progress=0, mouseX=0, mouseY=0, targetX=0, targetY=0;
   let frame=0, last=0, launch=-Infinity;
   let ready=false;
+  let target=0;
   let density=1.5, slowFrames=0;
 
   function draw(time:number) {
@@ -48,14 +55,19 @@ export function createView(host:HTMLElement, names:string[], fail:()=>void, onRe
     }
     const dt=Math.min(48,elapsed);
     last=time;
+    // Follow the native scroll without replaying individual wheel or touch events.
+    // Bound each step so a stalled GPU cannot flip the wings in one frame.
+    const gap=target-progress;
+    const step=gap*(1-Math.exp(-dt/65));
+    progress=Math.abs(gap)<.0005 ? target : progress+Math.max(-.072,Math.min(.072,step));
     const speed=1-Math.exp(-dt/145);
     mouseX+=(targetX-mouseX)*speed;
     mouseY+=(targetY-mouseY)*speed;
     const span=1000*width/height;
     const part=progress%1;
     const slide=Math.sin(part*Math.PI)**2;
-    const bank=Math.sin(progress*2*Math.PI);
-    camera.position.set(mouseX*Math.min(16,span*.022)+bank*12,mouseY*11+slide*22,-slide*150);
+    const bank=slide*Math.sin(progress*2*Math.PI);
+    camera.position.set(mouseX*Math.min(16,span*.022)+bank*12,mouseY*10+slide*15,-slide*110);
     for(const [layer,meshes] of cuts.entries()){
       for(const [index,mesh] of meshes.entries()){
         const delta=progress-index;
@@ -84,20 +96,37 @@ export function createView(host:HTMLElement, names:string[], fail:()=>void, onRe
     const seconds=(time-launch)/1000;
     const pulse=seconds<2?Math.sin(seconds*Math.PI/2)**2:0;
     const flap=seconds<2 ? pulse*Math.sin(seconds*2*Math.PI) : 0;
-    const size=Math.min(portrait?.54:1.06,span*(portrait?.001:.00071));
-    // Travel with the crane as it banks, then land on the next print.
-    const distance=850;
-    bird.position.set((portrait?-.022:.168)*span*.85+bank*size*118+mouseX*size*18,
-      (portrait?-104:90)*.85+size*(pulse*64+slide*51+mouseY*19), -distance);
-    bird.scale.setScalar(.85*size*(1-.18*progress+.17*pulse));
-    bird.rotation.set(.29+mouseY*.13+bank*.15,(portrait?.65:.2)+mouseX*.22+bank*.5,-.09+bank*.25+.1*flap);
-    crane.pose(.79+.34*flap-.33*slide+.05*mouseY);
+    const route=portrait?tallRoute:wideRoute;
+    const start=Math.floor(progress);
+    const a=route[start], b=route[start+1] ?? a;
+    const mix=(i:number)=>a[i]+(b[i]-a[i])*ease(part);
+    const size=Math.min(portrait?.54:1.06,span*(portrait?.001:.00071))*mix(2);
+    // The crane rides an arc in screen space while the landscape moves in depth.
+    const x=mix(0)-slide*(portrait?.085:.095)+mouseX*.009;
+    const y=mix(1)-slide*(portrait?.066:.09)-size*(pulse*.075+mouseY*.02);
+    const distance=850+camera.position.z;
+    const scale=size*(1+.17*pulse+.09*slide);
+    bird.position.set(camera.position.x+(x-.5)*span*distance/1000, camera.position.y+(.5-y)*distance,-850);
+    bird.scale.setScalar(scale*distance/1000);
+    bird.rotation.set(.29+mouseY*.09+bank*.075,(portrait?.65:.2)+mouseX*.16+bank*.2,-.09+bank*.13+.08*flap);
+    crane.pose(.79+.32*flap-.28*slide+.045*mouseY);
     renderer.render(scene,camera);
-    if (!canvas.isConnected) {
-      host.append(canvas);
-      onReady();
-    }
-    if (pulse>0 || seconds<2 || Math.abs(targetX-mouseX)+Math.abs(targetY-mouseY)>.002) invalidate();
+    if(!canvas.isConnected)host.append(canvas);
+
+    // A keyboard or touch activation must follow the crane, even between stops.
+    flyButton.hidden=false;
+    flyButton.style.left=x*100+'%';
+    flyButton.style.top=(y-.078*scale)*100+'%';
+    flyButton.style.width=Math.min(width*.8,scale*height*.48)+'px';
+    flyButton.style.height=scale*height*.285+'px';
+    copies.forEach((copy,i)=>{
+      const delta=progress-i;
+      const opacity=1-ease(clamp((Math.abs(delta)-.16)/.34));
+      copy.style.opacity=String(opacity);
+      copy.style.pointerEvents=opacity<.5?'none':'';
+      copy.style.translate='0 '+((target-i-.12*delta)*height)+'px';
+    });
+    if(progress!==target || seconds<2 || Math.abs(targetX-mouseX)+Math.abs(targetY-mouseY)>.002) invalidate();
   }
   function invalidate(){
     if(!frame && !disposed) frame=requestAnimationFrame(draw);
@@ -105,6 +134,7 @@ export function createView(host:HTMLElement, names:string[], fail:()=>void, onRe
   async function load(tall:boolean) {
     const version=++generation;
     ready=false;
+    flyButton.hidden=true;
     canvas.remove();
     try {
       await Promise.all(cuts.flatMap((meshes,layer)=>meshes.map(async(mesh,i)=>{
@@ -117,6 +147,7 @@ export function createView(host:HTMLElement, names:string[], fail:()=>void, onRe
         mesh.material.needsUpdate=true;
       })));
       if(version!==generation || disposed) return;
+      progress=target;
       ready=true;
       invalidate();
     } catch {
@@ -139,6 +170,7 @@ export function createView(host:HTMLElement, names:string[], fail:()=>void, onRe
   const observer=new ResizeObserver(resize);
   observer.observe(host);
   const move=(e:PointerEvent)=>{
+    if(e.pointerType==='touch' || e.buttons || e.target===flyButton)return;
     targetX=e.clientX/width*2-1;
     targetY=1-e.clientY/height*2;
     invalidate();
@@ -157,13 +189,18 @@ export function createView(host:HTMLElement, names:string[], fail:()=>void, onRe
 
   return {
     fly,
-    update(value:number){progress=value;invalidate()},
+    update(value:number){
+      target=value;
+      if(!canvas.isConnected)progress=value;
+      invalidate();
+    },
     dispose(){
       disposed=true;
       observer.disconnect();
       listeners.abort();
       cancelAnimationFrame(frame);
       canvas.remove();
+      copies.forEach(copy=>{copy.style.pointerEvents=""});
       for(const mesh of cuts.flat()){
         mesh.material.map?.dispose();
         mesh.material.dispose();

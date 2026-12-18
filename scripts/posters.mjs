@@ -24,7 +24,14 @@ try {
       const id = await section.getAttribute('id');
       await section.evaluate(node => node.scrollIntoView({ behavior: 'instant' }));
       const data = await page.evaluate(async () => {
-        for (let i = 0; i < 4; i++) await new Promise(requestAnimationFrame);
+        const target = document.querySelector('.fly');
+        let previous;
+        for (let idle = 0; idle < 4;) {
+          await new Promise(requestAnimationFrame);
+          const pose = target.style.cssText;
+          idle = pose === previous ? idle + 1 : 0;
+          previous = pose;
+        }
         return document.querySelector('canvas').toDataURL('image/webp', .94);
       });
       await writeFile('public/' + id + (width === 555 ? '-tall' : '') + '.webp',

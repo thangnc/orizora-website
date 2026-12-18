@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
 import { preview } from 'vite';
+import { checkFlight } from './flight.mjs';
 
 const server = await preview({ preview: { host: '127.0.0.1', port: 0 } });
 const url = server.resolvedUrls.local[0];
@@ -9,7 +10,7 @@ const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] })
 const failures = [];
 const phone = { width: 390, height: 844 };
 const desktop = { width: 1440, height: 900 };
-const prints = ['dawn', 'crossing', 'night'];
+const prints = ['dawn', 'edo', 'crossing', 'night'];
 const measurements = [];
 const output = 'artifacts/coming-soon';
 await mkdir(output, { recursive: true });
@@ -42,9 +43,12 @@ async function open(options, simulate) {
   });
   await page.goto(url);
   await page.evaluate(() => document.fonts.ready);
-  assert.match(await page.title(), /ORIZORA.*KAGEMICHI.*Coming soon/);
+  assert.match(await page.title(), /ORIZORA.*The Three Paths.*Coming soon/);
   assert.equal(await page.locator('#dawn .status').innerText().then(s => s.toLowerCase()), 'coming soon');
-  assert.ok(await page.getByRole('heading', { name: /Orizora.*Kagemichi/i }).isVisible());
+  assert.ok(await page.getByRole('heading', { name: /Orizora.*The Three Paths/i }).isVisible());
+  assert.deepEqual(await page.locator('main h2').evaluateAll(nodes => nodes.map(h => h.textContent.trim())), ['Kagemichi', 'Yetgil', 'Zeeweg']);
+  assert.equal(await page.locator('main .status').filter({ hasText: /Concept/ }).count(), 2);
+  assert.equal(await page.locator('.arrows, [aria-label$=" scene"]').count(), 0);
   assert.ok(await page.evaluate(() => [...document.links].every(link =>
     link.hash && document.querySelector(link.hash) && link.origin === location.origin)));
   return page;
@@ -52,7 +56,13 @@ async function open(options, simulate) {
 
 async function settle(page) {
   await page.evaluate(async () => {
-    for (let i = 0; i < 4; i++) await new Promise(requestAnimationFrame);
+    let previous;
+    for (let idle = 0; idle < 4;) {
+      await new Promise(requestAnimationFrame);
+      const pose = document.querySelector('.fly').style.cssText;
+      idle = pose === previous ? idle + 1 : 0;
+      previous = pose;
+    }
   });
 }
 
@@ -81,7 +91,7 @@ async function navigate(page, key, index) {
   await page.keyboard.press(key);
   await page.waitForFunction(id => Math.abs(document.getElementById(id).getBoundingClientRect().top) < 1, prints[index]);
   await settle(page);
-  assert.equal(await page.locator('#number').innerText(), '0' + (index + 1));
+  assert.equal(await page.locator('#chapter').textContent(), ['Prologue', 'Path I', 'Path II', 'Path III'][index]);
 }
 
 async function mobile() {
@@ -105,16 +115,19 @@ async function mobile() {
   assert.ok(result.layers <= 2 * 1024 * 1024);
   assert.ok(result.resolution <= phone.width * 1.5);
   if (measurements.length === 1) {
+    await checkFlight(page);
     await capture(page, '390-dawn');
     await page.locator('.fly').tap();
     await page.waitForTimeout(2200);
+    for (const id of prints.slice(1)) {
+      await page.locator('.explore').tap();
+      await page.waitForFunction(id => Math.abs(document.getElementById(id).getBoundingClientRect().top) < 1, id);
+      await capture(page, '390-' + id);
+    }
     await page.locator('.explore').tap();
-    await page.waitForFunction(() => Math.abs(document.querySelector('#crossing').getBoundingClientRect().top) < 1);
-    await capture(page, '390-crossing');
-    await page.locator('.arrows a').last().tap();
-    await page.waitForFunction(() => Math.abs(document.querySelector('#night').getBoundingClientRect().top) < 1);
-    await capture(page, '390-night');
-    await page.locator('.explore').tap();
+    await page.waitForFunction(() => document.querySelector('footer').getBoundingClientRect().bottom <= innerHeight+1);
+    await capture(page, '390-closing');
+    await page.locator('footer a').tap();
     await page.waitForFunction(() => scrollY === 0);
   }
   await page.close();
@@ -123,6 +136,7 @@ async function mobile() {
 async function journey() {
   const page = await open({ viewport: desktop });
   await page.waitForSelector('canvas');
+  await checkFlight(page);
   await capture(page, '1440-dawn');
   for (const selector of ['.brand', '#sound', '#motion', '.fly']) {
     await page.keyboard.press('Tab');
@@ -130,11 +144,15 @@ async function journey() {
   }
   await page.keyboard.press('Space');
   await page.waitForTimeout(2100);
-  await navigate(page, 'ArrowRight', 1);
-  await capture(page, '1440-crossing');
-  await navigate(page, 'ArrowRight', 2);
-  await capture(page, '1440-night');
-  await navigate(page, 'ArrowLeft', 1);
+  for (let i=1; i<prints.length; i++) {
+    await navigate(page, 'ArrowRight', i);
+    await capture(page, '1440-' + prints[i]);
+  }
+  await page.keyboard.press('ArrowRight');
+  await page.waitForFunction(() => document.querySelector('footer').getBoundingClientRect().bottom <= innerHeight+1);
+  await capture(page, '1440-closing');
+  await navigate(page, 'ArrowLeft', 3);
+  await navigate(page, 'ArrowLeft', 2);
   await page.goBack();
   await page.waitForFunction(() => location.hash === '#night');
   await page.locator('.brand').click();
