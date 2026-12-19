@@ -20,7 +20,8 @@ let paused=reduced.matches || Boolean(saveData);
 let generation=0;
 let reading=false;
 
-const rustle=installSound(document.querySelector('#sound')!);
+const pageTurn=installSound(document.querySelector('#sound')!);
+let epilogue=false;
 
 function showChapter(index:number) {
   if(current!==index){
@@ -33,7 +34,7 @@ function showChapter(index:number) {
     const speaker=section.querySelector('figcaption')!.textContent;
     const line=section.querySelector('blockquote')!.textContent;
     document.querySelector('[aria-live]')!.textContent=title+'. '+speaker+'. '+line;
-    rustle?.();
+    pageTurn?.();
     explore.href='#'+stops[index+1].id;
     explore.querySelector('span')!.textContent=index===sections.length-1?'Epilogue':'Scroll to explore';
   }
@@ -48,6 +49,11 @@ function position() {
   // While the canvas is visible, the rendered frame controls the chapter.
   if(!host.firstElementChild)showChapter(Math.round(progress));
   const closing=Math.max(0,innerHeight+y-footer.offsetTop);
+  const inEpilogue=closing>=innerHeight/2;
+  if(epilogue!==inEpilogue){
+    epilogue=inEpilogue;
+    pageTurn?.();
+  }
   nav.style.opacity=String(Math.max(0,1-closing/80));
   nav.inert=closing>=80;
   root.style.setProperty('--closing-shift',-closing+'px');
