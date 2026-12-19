@@ -114,6 +114,7 @@ async function mobile() {
   await settle(page);
   const result = await page.evaluate(() => {
     const entries = [...performance.getEntriesByType('resource'), ...performance.getEntriesByType('navigation')];
+    if (entries.some(r => r.name.includes('/audio/'))) throw Error('Audio fetched before consent');
     function bytes(pattern) {
       return entries.filter(r => pattern.test(r.name)).reduce((n, r) => n + r.transferSize, 0);
     }
@@ -148,6 +149,44 @@ async function mobile() {
     await page.locator('footer a').tap();
     await page.waitForFunction(() => scrollY === 0);
   }
+  await page.close();
+}
+
+async function checkSound() {
+  const page = await open({ viewport: phone, hasTouch: true, isMobile: true, reducedMotion: 'reduce' });
+  const toggle = page.getByRole('button', { name: /Sound/ });
+  // Observe real decoded sources, keeping the browser's playback path intact.
+  await page.evaluate(() => {
+    window.sources = [];
+    const start = AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start = function (...args) {
+      start.apply(this, args);
+      window.sources.push(this);
+    };
+  });
+  await toggle.tap();
+  await page.waitForFunction(() => window.sources.some(s => s.loop && s.context.state === 'running'));
+  const loop = await page.evaluate(() => {
+    const source = window.sources[0];
+    const { buffer, loopStart, loopEnd } = source;
+    const at = time => Math.round(time * buffer.sampleRate);
+    const signal = buffer.getChannelData(0);
+    return {
+      seconds: loopEnd - loopStart, duration: buffer.duration,
+      seam: Math.abs(signal[at(loopStart)] - signal[at(loopEnd) - 1]),
+    };
+  });
+  assert.ok(Math.abs(loop.seconds - 37.05) < .001 && loop.duration > loop.seconds);
+  assert.ok(loop.seam < .04, 'avoid abrupt changes at the loop boundary');
+  await page.locator('.explore').tap();
+  await page.waitForFunction(() => window.sources.some(s => !s.loop && s.buffer.duration < 1));
+  await toggle.tap();
+  await page.waitForFunction(() => window.sources[0].context.state === 'suspended');
+  await toggle.press('Space');
+  await page.waitForFunction(() => window.sources[0].context.state === 'running');
+  assert.equal(await page.evaluate(() => window.sources.filter(s => s.loop).length), 1);
+  assert.equal(await page.evaluate(() => performance.getEntriesByType('resource')
+    .filter(entry => entry.name.includes('/audio/')).length), 2);
   await page.close();
 }
 
@@ -241,12 +280,13 @@ async function fallbacks() {
 
 try {
   console.log('Chromium', browser.version());
+  await checkSound();
   for (let i = 0; i < 3; i++) await mobile();
   await writeFile(output + '/lab.json', JSON.stringify({ browser: browser.version(), measurements }, null, 2));
   await journey();
   await fallbacks();
   assert.deepEqual(failures, []);
-  console.log('Passed navigation, responsive, keyboard, touch, motion and fallback checks.');
+  console.log('Passed sound, navigation, responsive, keyboard, touch, motion and fallback checks.');
 } finally {
   await browser.close();
   await server.close();
